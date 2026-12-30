@@ -16,6 +16,7 @@ Controls:
 #include <math.h>
 #include <string.h>
 #include <stdarg.h>
+#include <filesystem>
 #include "./header_files/texture.h"
 #include "./header_files/camera.h"
 #include "./header_files/LightSource.h"
@@ -55,6 +56,7 @@ int  mouseX, mouseY; // current mouse position
 
 bool mouseDown = false, rightClick = true;
 bool modelsLoaded = false;
+bool texturesLoaded = false;
 
 static float model_angle = 0;
 static float icon_angle = 0;
@@ -179,6 +181,55 @@ SpawnModel getPlacementTransform(const Camera& baseCam, float distance, float an
 	};
 }
 
+std::ifstream& getModelsFile(
+	const std::string& fileLocation = "./assets/models/", 
+	const std::string& fileName = "models.txt") 
+{
+
+	static std::ifstream modelsFile;
+	static std::string currentFileName;
+
+	if (!modelsFile.is_open() || currentFileName != fileName) {
+		modelsFile.close();
+		modelsFile.clear();
+		modelsFile.open(fileLocation + fileName);
+		currentFileName = fileName;
+	}
+	else {
+		modelsFile.clear();
+		modelsFile.seekg(0);
+	}
+
+	if (!modelsFile.is_open()) {
+		std::cerr << "ERROR: " << fileName << " file is not found!" << '\n';
+		exit(1);
+	}
+
+	return modelsFile;
+}
+
+static std::string getTextures(
+	const std::string& fileLocation = "./assets/textures",
+	const std::string& fileName = "grid_texture.png",
+	bool forceReload = false)
+{
+	static std::string currentFile;
+	const std::filesystem::path fullPath = std::filesystem::path(fileLocation) / fileName;
+	const std::string fullPathStr = fullPath.string();
+
+	if (texturesLoaded && !forceReload && currentFile == fullPathStr) {
+		return fullPathStr;
+	}
+
+	if (!std::filesystem::exists(fullPath)) {
+		std::cerr << "Warning: texture not found: " << fullPathStr << '\n';
+		texturesLoaded = false;
+		return {};
+	}
+
+	currentFile = fullPathStr;
+	return fullPathStr;
+}
 
 void circle(int x, int y, int r)
 {
@@ -226,7 +277,7 @@ void print(int x, int y, void* font, const char* string, ...)
 }
 
 // vectoral 3D text (3D) at the origin
-void text3D(const char* string, ...) 
+void text3D(const char* string, ...)
 {
 	va_list ap;
 	va_start(ap, string);
@@ -242,7 +293,7 @@ void text3D(const char* string, ...)
 	}
 }
 
-static void drawFloor() 
+static void drawFloor()
 {
 	glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
 	glDisable(GL_LIGHTING);
@@ -252,20 +303,20 @@ static void drawFloor()
 
 	glColor3f(0.5f, 0.5f, 0.5f);
 	glBegin(GL_QUADS);
-		glTexCoord2f(0.0f, 0.0f);
-		glVertex3f(-50.0f, 0.0f, 50.0f);
-		glTexCoord2f(32.0f, 0.0f);
-		glVertex3f(50.0f, 0.0f, 50.0f);
-		glTexCoord2f(32.0f, 32.0f);
-		glVertex3f(50.0f, 0.0f, -50.0f);
-		glTexCoord2f(0.0f, 32.0f);
-		glVertex3f(-50.0f, 0.0f, -50.0f);
+	glTexCoord2f(0.0f, 0.0f);
+	glVertex3f(-50.0f, 0.0f, 50.0f);
+	glTexCoord2f(32.0f, 0.0f);
+	glVertex3f(50.0f, 0.0f, 50.0f);
+	glTexCoord2f(32.0f, 32.0f);
+	glVertex3f(50.0f, 0.0f, -50.0f);
+	glTexCoord2f(0.0f, 32.0f);
+	glVertex3f(-50.0f, 0.0f, -50.0f);
 	glEnd();
 
 	glPopAttrib();
 }
 
-static void drawCrosshair() 
+static void drawCrosshair()
 {
 	float aspect = (winHeight > 0) ? (float)winWidth / (float)winHeight : 1.0f;
 	//printf("aspect: %.4f (winWidth: %d, winHeight: %d)\n", aspect, winWidth, winHeight);
@@ -311,7 +362,7 @@ static void drawCrosshair()
 	glPopAttrib();
 }
 
-static void draw2DHud() 
+static void draw2DHud()
 {
 	glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
 	glDisable(GL_LIGHTING);
@@ -326,12 +377,12 @@ static void draw2DHud()
 	glLoadIdentity();
 
 	// Small Icon of Current 3D Object
-	if (!models.empty()) 
+	if (!models.empty())
 	{
 		glPushMatrix();
-			glTranslatef(-winWidth / 2.0f + 100.0f, winHeight / 2.0f - 100.0f, -100.0f);
-			glRotatef(icon_angle, 0.0f, 1.0f, 0.0f);
-			models[current].draw2D();
+		glTranslatef(-winWidth / 2.0f + 100.0f, winHeight / 2.0f - 100.0f, -100.0f);
+		glRotatef(icon_angle, 0.0f, 1.0f, 0.0f);
+		models[current].draw2D();
 		glPopMatrix();
 	}
 
@@ -372,50 +423,91 @@ static void showLoadingScreen(const char* message)
 	glFlush();
 }
 
-static void loadModels() 
+static bool loadSingleModel(
+	const std::string& dir,
+	const std::string& file,
+	float scale3D,
+	float scale2D,
+	float tY3D,
+	float tY2D,
+	int index
+)
+{
+	std::string status = "Loading (" + std::to_string(index) + "): [" + file + "]";
+	showLoadingScreen(status.c_str());
+
+	auto model3D = std::make_unique<Model>();
+	model3D->Load(dir, file);
+
+	models.emplace_back(
+		scale3D,
+		scale2D,
+		std::move(model3D),
+		tY3D,
+		tY2D
+	);
+
+	return true;
+}
+
+static void finishModelLoading(bool succeeded)
+{
+	modelsLoaded = succeeded;
+	showLoadingScreen(succeeded ? "All Models Loaded!" : "Model Load Failed!");
+}
+
+static void loadModels()
 {
 	std::string dir, file;
 	float scale3D, scale2D, tY3D, tY2D;
 	std::string line;
-	std::ifstream modelsfile;
+	std::ifstream& modelsFile = getModelsFile();
 
-	modelsfile.open("./assets/models/models.txt");
-	if (!modelsfile.is_open()) {
-		std::cout << "Error: models.txt not found!" << std::endl;
-		exit(1);
-	}
-
-	std::getline(modelsfile, line); // read the first line, and skip it
+	std::getline(modelsFile, line); // read the first line, and skip it
 	int ind = 1;
+	bool loadSucceeded = true;
 
-	while (modelsfile >> dir >> file >> scale3D >> scale2D >> tY3D >> tY2D)
+	while (modelsFile >> dir >> file >> scale3D >> scale2D >> tY3D >> tY2D)
 	{
-		std::string status = "Loading (" + std::to_string(ind) + "): [" + file + "]";
-		showLoadingScreen(status.c_str());
-
-		auto model3D = std::make_unique<Model>();
-		model3D->Load(dir, file);
-
-		models.emplace_back(
-			scale3D,
-			scale2D,
-			std::move(model3D),
-			tY3D,
-			tY2D
-		);
-
+		if (!loadSingleModel(dir, file, scale3D, scale2D, tY3D, tY2D, ind)) {
+			loadSucceeded = false;
+			break;
+		}
 		ind++;
 	}
 
-	modelsfile.close();
-	
-	showLoadingScreen("Loaded!");
-	modelsLoaded = true;
+	if (!modelsFile.eof()) {
+		std::cerr << "Warning: models.txt parse stopped early (format/read error).\n";
+		loadSucceeded = false;
+	}
+
+	modelsFile.close();
+	finishModelLoading(loadSucceeded);
 }
 
-static void loadTextures() 
+static void finishTextureLoading(bool succeeded)
 {
-	floor_texture.Load("./assets/textures/grid_texture.png");
+	showLoadingScreen(succeeded ? "All Textures Loaded!" : "Texture Load Failed!");
+}
+
+static void loadTextures()
+{
+	texturesLoaded = false;
+	showLoadingScreen("Loading textures");
+
+	const std::string fullPath = getTextures();
+
+	if (fullPath.empty()) {
+		std::cerr << "Error: texture path is empty.\n";
+	}
+	else if (!floor_texture.Load(fullPath.c_str())) {
+		std::cerr << "Error: failed to load texture: " << fullPath << '\n';
+	}
+	else {
+		texturesLoaded = true;
+	}
+
+	finishTextureLoading(texturesLoaded);
 }
 
 // To display onto window using OpenGL commands
@@ -439,7 +531,7 @@ static void display()
 	drawFloor();
 
 	Texture::on();
-	for (auto& elem: objectList) {
+	for (auto& elem : objectList) {
 		elem.draw(models);
 	}
 
@@ -447,10 +539,10 @@ static void display()
 	if (mouseDown && !rightClick && !models.empty()) {
 		SpawnModel t = getPlacementTransform(cam, 5.0f, model_angle);
 		glPushMatrix();
-			glTranslatef(t.x, t.y, t.z);
-			glRotatef(t.yaw, 0.0f, 1.0f, 0.0f);
-			Object3D preview(0.0f, 0.0f, 0.0f, 0.0f, static_cast<size_t>(current));
-			preview.draw(models);
+		glTranslatef(t.x, t.y, t.z);
+		glRotatef(t.yaw, 0.0f, 1.0f, 0.0f);
+		Object3D preview(0.0f, 0.0f, 0.0f, 0.0f, static_cast<size_t>(current));
+		preview.draw(models);
 		glPopMatrix();
 	}
 
@@ -472,13 +564,13 @@ void onKeydown(unsigned char key, int x, int y)
 		}
 	}
 
-	switch (key) 
+	switch (key)
 	{
-		case 'w': case 'W': wKey = true; break;
-		case 's': case 'S': sKey = true; break;
-		case 'a': case 'A': aKey = true; break;
-		case 'd': case 'D': dKey = true; break;
-		case 'r': case 'R': model_angle = fmodf(model_angle + 90.0f, 360.0f); break;
+	case 'w': case 'W': wKey = true; break;
+	case 's': case 'S': sKey = true; break;
+	case 'a': case 'A': aKey = true; break;
+	case 'd': case 'D': dKey = true; break;
+	case 'r': case 'R': model_angle = fmodf(model_angle + 90.0f, 360.0f); break;
 	}
 
 	// glutPostRedisplay(); // to refresh the window it calls display() function
@@ -489,14 +581,14 @@ void onKeyup(unsigned char key, int x, int y)
 	if (key == 27)
 		exit(0);
 
-	switch (key) 
+	switch (key)
 	{
-		case 'w': case 'W': wKey = false; break;
-		case 's': case 'S': sKey = false; break;
-		case 'a': case 'A': aKey = false; break;
-		case 'd': case 'D': dKey = false; break;
+	case 'w': case 'W': wKey = false; break;
+	case 's': case 'S': sKey = false; break;
+	case 'a': case 'A': aKey = false; break;
+	case 'd': case 'D': dKey = false; break;
 	}
-	
+
 	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
@@ -505,7 +597,7 @@ void onClick(int button, int status, int x, int y)
 #if MOUSE == 1
 	if (button == GLUT_MIDDLE_BUTTON && status == GLUT_DOWN) {
 		capture = !capture;
-		if (capture) 
+		if (capture)
 		{
 			glutSetCursor(GLUT_CURSOR_NONE);
 			glutWarpPointer(halfWidth, halfHeight);
@@ -552,7 +644,7 @@ void onResize(int w, int h)
 	display(); // refresh window.
 }
 
-void onMovedownKey(int x, int y) 
+void onMovedownKey(int x, int y)
 {
 #if MOUSE == 1
 	mouseDown = true;
@@ -560,19 +652,19 @@ void onMovedownKey(int x, int y)
 	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
-void onMove(int x, int y) 
+void onMove(int x, int y)
 {
 
 #if MOUSE == 1
 	mouseX = x;
 	mouseY = y;
 #endif
-	
+
 	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
 #if TIMER_ON == 1
-void onTimer(int v) 
+void onTimer(int v)
 {
 	glutTimerFunc(TIMER_PERIOD, onTimer, 0);
 
@@ -588,14 +680,14 @@ void onTimer(int v)
 
 	if (aKey) { cam.Left(); }
 	if (dKey) { cam.Right(); }
-	if (wKey) {cam.Forward();}
-	if (sKey) {cam.Backward();}
+	if (wKey) { cam.Forward(); }
+	if (sKey) { cam.Backward(); }
 
 	glutPostRedisplay(); // display() // to refresh the window it calls display() function
 }
 #endif
 
-static void Init() 
+static void Init()
 {
 	if (winWidth <= 0) winWidth = WINDOW_WIDTH;
 	if (winHeight <= 0) winHeight = WINDOW_HEIGHT;
@@ -629,9 +721,9 @@ int main(int argc, char* argv[])
 
 	glutDisplayFunc(display);
 	glutReshapeFunc(onResize);
-	
+
 	Init();
-	
+
 	// keyboard registration
 	glutKeyboardFunc(onKeydown);
 	//glutSpecialFunc(onSpecialKeydown);
