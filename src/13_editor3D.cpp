@@ -625,7 +625,7 @@ int main(int argc, char* argv[])
 	glutInit(&argc, argv);
 	glutInitDisplayMode(GLUT_RGB | GLUT_DOUBLE | GLUT_DEPTH | GLUT_MULTISAMPLE);
 	glutInitWindowSize(WINDOW_WIDTH, WINDOW_HEIGHT);
-	glutCreateWindow("13-editor3D");
+	glutCreateWindow("13_editor3D");
 
 	glutDisplayFunc(display);
 	glutReshapeFunc(onResize);
