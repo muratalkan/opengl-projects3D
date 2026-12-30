@@ -329,7 +329,7 @@ static void draw2DHud()
 	if (!models.empty()) 
 	{
 		glPushMatrix();
-			glTranslatef(0.0f, winHeight / 2.0f - 50.0f, -100.0f);
+			glTranslatef(-winWidth / 2.0f + 100.0f, winHeight / 2.0f - 100.0f, -100.0f);
 			glRotatef(icon_angle, 0.0f, 1.0f, 0.0f);
 			models[current].draw2D();
 		glPopMatrix();
