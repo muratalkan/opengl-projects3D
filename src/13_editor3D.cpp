@@ -182,8 +182,8 @@ SpawnModel getPlacementTransform(const Camera& baseCam, float distance, float an
 }
 
 std::ifstream& getModelsFile(
-	const std::string& fileLocation = "./assets/models/", 
-	const std::string& fileName = "models.txt") 
+	const std::string& fileLocation = "./assets/models/",
+	const std::string& fileName = "models.txt")
 {
 
 	static std::ifstream modelsFile;
@@ -450,10 +450,16 @@ static bool loadSingleModel(
 	return true;
 }
 
-static void finishModelLoading(bool succeeded)
+static void finishLoading(bool loadSucceeded, bool& loadedFlag, const char* assetName)
 {
-	modelsLoaded = succeeded;
-	showLoadingScreen(succeeded ? "All Models Loaded!" : "Model Load Failed!");
+	loadedFlag = loadSucceeded;
+
+	const std::string msg = loadSucceeded
+		? (std::string("All ") + assetName + "s Loaded!")
+		: (std::string(assetName) + " Load Failed!");
+
+	(loadSucceeded ? std::cout : std::cerr) << msg << '\n';
+	showLoadingScreen(msg.c_str());
 }
 
 static void loadModels()
@@ -482,17 +488,12 @@ static void loadModels()
 	}
 
 	modelsFile.close();
-	finishModelLoading(loadSucceeded);
-}
-
-static void finishTextureLoading(bool succeeded)
-{
-	showLoadingScreen(succeeded ? "All Textures Loaded!" : "Texture Load Failed!");
+	finishLoading(loadSucceeded, modelsLoaded, "Model");
 }
 
 static void loadTextures()
 {
-	texturesLoaded = false;
+	bool loadSucceeded = false;
 	showLoadingScreen("Loading textures");
 
 	const std::string fullPath = getTextures();
@@ -504,10 +505,10 @@ static void loadTextures()
 		std::cerr << "Error: failed to load texture: " << fullPath << '\n';
 	}
 	else {
-		texturesLoaded = true;
+		loadSucceeded = true;
 	}
 
-	finishTextureLoading(texturesLoaded);
+	finishLoading(loadSucceeded, texturesLoaded, "Texture");
 }
 
 // To display onto window using OpenGL commands
