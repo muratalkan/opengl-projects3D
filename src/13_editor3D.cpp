@@ -183,7 +183,7 @@ SpawnModel getPlacementTransform(const Camera& baseCam, float distance, float an
 
 std::ifstream& getModelsFile(
 	const std::string& fileLocation = "./assets/models/",
-	const std::string& fileName = "models.txt")
+	const std::string& fileName = "models.cfg")
 {
 
 	static std::ifstream modelsFile;
@@ -433,7 +433,7 @@ static bool loadSingleModel(
 	int index
 )
 {
-	std::string status = "Loading (" + std::to_string(index) + "): [" + file + "]";
+	std::string status = "Loading #" + std::to_string(index) + ": [" + file + "]";
 	showLoadingScreen(status.c_str());
 
 	auto model3D = std::make_unique<Model>();
@@ -483,7 +483,7 @@ static void loadModels()
 	}
 
 	if (!modelsFile.eof()) {
-		std::cerr << "Warning: models.txt parse stopped early (format/read error).\n";
+		std::cerr << "Warning: models.cfg parse stopped early (format/read error).\n";
 		loadSucceeded = false;
 	}
 
