@@ -56,44 +56,102 @@ bool mode = true;  // F1 key to toggle drawing mode between GL_LINE and GL_FILL
 bool capture = true;  // Middle Mouse button set/unset mouse capture
 int  mouseX, mouseY; // current mouse position
 
+static float object_angle = 0;
+
 // Application Global Variables
 Camera cam(0, 0, 5, 0, 0, 0.03); // at the origin, looking at -z, speed: 0.1
 
-LightSource whiteDLS = {
-	GL_LIGHT0,
-	{ 0.05, 0.05, 0.05, 1 },
-	{ 1,1,1,1 },
-	{ 1,1,1,1 },
-	true
+LightSource makeWhiteLight(int lightNo, float amb[3], bool status) {
+	return {
+		lightNo,
+		{ amb[0], amb[1], amb[2], 1.0f },
+		{ 1.0f, 1.0f, 1.0f, 1.0f },
+		{ 1.0f, 1.0f, 1.0f, 1.0f },
+		status
+	};
+}
+float dlsAmb[3] = { 0.05f, 0.05f, 0.05f };
+float plsAmb[3] = { 0.10f, 0.10f, 0.10f };
+
+LightSource whiteDLS = makeWhiteLight(GL_LIGHT0, dlsAmb, true);
+LightSource whitePLS = makeWhiteLight(GL_LIGHT1, plsAmb, false);
+
+struct ModelEntity {
+	const char* dir;
+	const char* file;
+	float x = 0.0f;
+	float y = 0.0f;
+	float z = 0.0f;
+	float targetSize = 0.0f;
+	Model model;
 };
 
-LightSource whitePLS = {
-	GL_LIGHT1,
-	{ 0.1, 0.1, 0.1, 1 },
-	{ 1,1,1,1 },
-	{ 1,1,1,1 },
-	false
+struct TextureAsset {
+	const char* path;
+	Texture texture;
 };
 
-Texture tex[5];
-
-Material mats[] = {
-	Gold, PolishedGold  ,Bronze, PolishedBronze, Copper, PolishedCopper, PolishedSilver, Chrome, Brass, Pearl
+struct MaterialPreset {
+	const char* name;
+	Material material;
 };
 
-Model box, tree, car;
-
-char matText[][30] = {
-	"Gold", "PolishedGold"  ,"Bronze", "PolishedBronze", "Copper", "PolishedCopper", "PolishedSilver", "Chrome", "Brass", "Pearl"
+ModelEntity MODEL_ENTITIES[] = {
+	{ "./assets/models/box",        "box.obj",        -3.0f, 0.0f, -3.0f, 0.0f,{} },
+	{ "./assets/models/tree/tree1", "tree1.obj",       0.0f, 0.0f, -3.0f, 2.0f,{} },
+	{ "./assets/models/car",        "car-formula.obj", 0.0f, 2.0f, -3.0f, 4.0f,{} },
 };
 
-int currentTex = 0;
-int currentMaterial = 0;
-static float object_angle = 0;
+TextureAsset TEXTURES[] = {
+	{ "./assets/images/texture2.png",{} },
+	{ "./assets/images/texture1.jpg",{} },
+	{ "./assets/images/texture3.png",{} },
+};
 
-bool textureMode = false;
-bool textureEnable = true;
+MaterialPreset MATERIALS[] = {
+	{ "Gold",           Gold },
+	{ "PolishedGold",   PolishedGold },
+	{ "Bronze",         Bronze },
+	{ "PolishedBronze", PolishedBronze },
+	{ "Copper",         Copper },
+	{ "PolishedCopper", PolishedCopper },
+	{ "PolishedSilver", PolishedSilver },
+	{ "Chrome",         Chrome },
+	{ "Brass",          Brass },
+	{ "Pearl",          Pearl },
+};
 
+constexpr std::size_t MATERIAL_COUNT = std::size(MATERIALS);
+constexpr std::size_t TEXTURE_COUNT = std::size(TEXTURES);
+constexpr std::size_t MODEL_COUNT = std::size(MODEL_ENTITIES);
+
+struct CubeVertex { float u, v; float x, y, z; };
+struct CubeFace { float nx, ny, nz; CubeVertex v[4]; };
+static constexpr CubeFace cubeFaces[6] = {
+	// Front
+	{ 0,  0,  1,{ { 0.25f, 0.3333f, -1, -1,  1 },{ 0.50f, 0.3333f,  1, -1,  1 },{ 0.50f, 0.6666f,  1,  1,  1 },{ 0.25f, 0.6666f, -1,  1,  1 } } },
+	// Back
+	{ 0,  0, -1,{ { 0.75f, 0.3333f,  1, -1, -1 },{ 1.00f, 0.3333f, -1, -1, -1 },{ 1.00f, 0.6666f, -1,  1, -1 },{ 0.75f, 0.6666f,  1,  1, -1 } } },
+	// Right
+	{ 1,  0,  0,{ { 0.50f, 0.3333f,  1, -1,  1 },{ 0.75f, 0.3333f,  1, -1, -1 },{ 0.75f, 0.6666f,  1,  1, -1 },{ 0.50f, 0.6666f,  1,  1,  1 } } },
+	// Left
+	{ -1,  0,  0,{ { 0.00f, 0.3333f, -1, -1, -1 },{ 0.25f, 0.3333f, -1, -1,  1 },{ 0.25f, 0.6666f, -1,  1,  1 },{ 0.00f, 0.6666f, -1,  1, -1 } } },
+	// Top
+	{ 0,  1,  0,{ { 0.50f, 0.6666f,  1,  1,  1 },{ 0.50f, 1.0000f,  1,  1, -1 },{ 0.25f, 1.0000f, -1,  1, -1 },{ 0.25f, 0.6666f, -1,  1,  1 } } },
+	// Bottom
+	{ 0, -1,  0,{ { 0.25f, 0.3333f, -1, -1,  1 },{ 0.50f, 0.3333f,  1, -1,  1 },{ 0.50f, 0.0000f,  1, -1, -1 },{ 0.25f, 0.0000f, -1, -1, -1 } } },
+};
+
+struct RenderConfig {
+	int currentTex = 0;
+	int currentMaterial = 0;
+	bool textureEnable = true;
+	bool textureMode = false; // true: modulate | false: replace
+	float dirLight[3] = { 0.0f, 0.0f, 1.0f };
+	float pointLightPos[3] = { 0.0f, 0.0f, -1.0f };
+	float pointLightSize = 0.05f;
+};
+RenderConfig renderCfg;
 
 void circle(int x, int y, int r)
 {
@@ -161,90 +219,79 @@ void vprint(int x, int y, float size, const char* string, ...) {
 	glPopMatrix();
 }
 
-void cube() 
+static void drawCube()
 {
-
-	// Front Face
 	glBegin(GL_QUADS);
-		glNormal3f(0, 0, 1);
-		glTexCoord2f(0.25, 0.3333);
-		glVertex3f(-1, -1, 1);
-		glTexCoord2f(0.5, 0.3333);
-		glVertex3f(1, -1, 1);
-		glTexCoord2f(0.5, 0.6666);
-		glVertex3f(1, 1, 1);
-		glTexCoord2f(0.25, 0.6666);
-		glVertex3f(-1, 1, 1);
-	glEnd();
-
-	// Back Face
-	glBegin(GL_QUADS);
-		glNormal3f(0, 0, -1);
-		glTexCoord2f(0.75, 0.3333);
-		glVertex3f(1, -1, -1);
-		glTexCoord2f(1, 0.3333);
-		glVertex3f(-1, -1, -1);
-		glTexCoord2f(1, 0.6666);
-		glVertex3f(-1, 1, -1);
-		glTexCoord2f(0.75, 0.6666);
-		glVertex3f(1, 1, -1);
-	glEnd();
-
-	// Right Face
-	glBegin(GL_QUADS);
-		glNormal3f(1, 0, 0);
-		glTexCoord2f(0.5, 0.3333);
-		glVertex3f(1, -1, 1);
-		glTexCoord2f(0.75, 0.3333);
-		glVertex3f(1, -1, -1);
-		glTexCoord2f(0.75, 0.6666);
-		glVertex3f(1, 1, -1);
-		glTexCoord2f(0.5, 0.6666);
-		glVertex3f(1, 1, 1);
-	glEnd();
-
-	// Left Face
-	glBegin(GL_QUADS);
-		glNormal3f(-1, 0, 0);
-		glTexCoord2f(0, 0.3333);
-		glVertex3f(-1, -1, -1);
-		glTexCoord2f(0.25, 0.3333);
-		glVertex3f(-1, -1, 1);
-		glTexCoord2f(0.25, 0.6666);
-		glVertex3f(-1, 1, 1);
-		glTexCoord2f(0, 0.6666);
-		glVertex3f(-1, 1, -1);
-	glEnd();
-
-	// Top Face
-	glBegin(GL_QUADS);
-		glNormal3f(0, 1, 0);
-		glTexCoord2f(0.5, 0.6666);
-		glVertex3f(1, 1, 1);
-		glTexCoord2f(0.5, 1);
-		glVertex3f(1, 1, -1);
-		glTexCoord2f(0.25, 1);
-		glVertex3f(-1, 1, -1);
-		glTexCoord2f(0.25, 0.6666);
-		glVertex3f(-1, 1, 1);
-	glEnd();
-
-	// Bottom Face
-	glBegin(GL_QUADS);
-		glNormal3f(0, -1, 0);
-		glTexCoord2f(0.25, 0.3333);
-		glVertex3f(-1, -1, 1);
-		glTexCoord2f(0.5, 0.3333);
-		glVertex3f(1, -1, 1);
-		glTexCoord2f(0.5, 0);
-		glVertex3f(1, -1, -1);
-		glTexCoord2f(0.25, 0);
-		glVertex3f(-1, -1, -1);
+	for (const auto& f : cubeFaces) {
+		glNormal3f(f.nx, f.ny, f.nz);
+		for (const auto& v : f.v) {
+			glTexCoord2f(v.u, v.v);
+			glVertex3f(v.x, v.y, v.z);
+		}
+	}
 	glEnd();
 }
 
-// To display onto window using OpenGL commands
-void display()
+static void loadSceneAssets() {
+	for (auto& texAsset : TEXTURES) {
+		texAsset.texture.Load(texAsset.path);
+	}
+	for (auto& item : MODEL_ENTITIES) {
+		item.model.Load(item.dir, item.file);
+	}
+}
+
+static void drawScene() {
+	TEXTURES[renderCfg.currentTex].texture.use();
+	MATERIALS[renderCfg.currentMaterial].material.use();
+
+	glPushMatrix();
+		glTranslatef(3.0f, 0.0f, -3.0f);
+		glRotatef(object_angle / 3.0f, 0.0f, 1.0f, 0.0f);
+		drawCube();
+	glPopMatrix();
+
+	for (auto& item : MODEL_ENTITIES) {
+		glPushMatrix();
+		glTranslatef(item.x, item.y, item.z);
+		glRotatef(object_angle / 3.0f, 0.0f, 1.0f, 0.0f);
+
+		if (item.targetSize > 0.0f && item.model.scale != 0.0f) {
+			const float s = item.targetSize / item.model.scale;
+			glScalef(s, s, s);
+		}
+
+		item.model.render();
+		glPopMatrix();
+	}
+}
+
+void applyLighting(const RenderConfig& cfg)
+{
+	if (whiteDLS.status) {
+		whiteDLS.addDirectionalLS(cfg.dirLight[0], cfg.dirLight[1], cfg.dirLight[2]);
+	}
+
+	if (whitePLS.status) {
+		glPushMatrix();
+		glTranslatef(cfg.pointLightPos[0], cfg.pointLightPos[1], cfg.pointLightPos[2]);
+		whitePLS.addPointLS(cfg.pointLightSize);
+		glPopMatrix();
+	}
+}
+
+void applyTextures(const RenderConfig& cfg)
+{
+	if (cfg.textureEnable) {
+		Texture::on();
+		cfg.textureMode ? Texture::modulate() : Texture::replace();
+	}
+	else {
+		Texture::off();
+	}
+}
+
+static void display()
 {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -253,49 +300,9 @@ void display()
 
 	object_angle++;
 
-	if (whiteDLS.status) {
-		whiteDLS.addDirectionalLS(0, 0, 1); // L vector
-	}
-
-	if (whitePLS.status) {
-		glPushMatrix();
-			glTranslatef(0, 0, -1);
-			whitePLS.addPointLS(0.05);
-		glPopMatrix();
-	}
-
-	tex[currentTex].use();
-	mats[currentMaterial].use();
-	glPushMatrix();
-		glTranslatef(3, 0, -3);
-		//glRotatef(90, 1, 0, 0);
-		glRotatef(object_angle/3, 0, 1, 0);
-		cube();
-	glPopMatrix();
-
-	// Loaded 3D Models
-	glPushMatrix();
-		glTranslatef(-3, 0, -3);
-		//glRotatef(90, 1, 0, 0);
-		glRotatef(object_angle/3, 0, 1, 0);
-		box.render();
-	glPopMatrix();
-
-	glPushMatrix();
-		glTranslatef(0, 0, -3);
-		glRotatef(object_angle/3, 0, 1, 0);
-		float s = 2.0 / tree.scale;
-		glScalef(s, s, s);
-		tree.render();
-	glPopMatrix();
-
-	glPushMatrix();
-		glTranslatef(0, 2, -3);
-		glRotatef(object_angle/3, 0, 1, 0);
-		s = 4.0 / car.scale;
-		glScalef(s, s, s);
-		car.render();
-	glPopMatrix();
+	applyLighting(renderCfg);
+	applyTextures(renderCfg);
+	drawScene();
 
 	glutSwapBuffers();
 }
@@ -305,19 +312,19 @@ void onKeydown(unsigned char key, int x, int y)
 	if (key == 27) // exit when ESC is pressed
 		exit(0);
 
-	switch (key) 
+	switch (key)
 	{
-		case 'w':
-		case 'W': wKey = true; break;
-		case 's':
-		case 'S': sKey = true; break;
-		case 'a':
-		case 'A': aKey = true; break;
-		case 'd':
-		case 'D': dKey = true; break;
-		case ' ': spaceKey = true; break;
+	case 'w':
+	case 'W': wKey = true; break;
+	case 's':
+	case 'S': sKey = true; break;
+	case 'a':
+	case 'A': aKey = true; break;
+	case 'd':
+	case 'D': dKey = true; break;
+	case ' ': spaceKey = true; break;
 	}
-	
+
 	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
@@ -326,17 +333,17 @@ void onKeyup(unsigned char key, int x, int y)
 	if (key == 27)
 		exit(0);
 
-	switch (key) 
+	switch (key)
 	{
-		case 'w':
-		case 'W': wKey = false; break;
-		case 's':
-		case 'S': sKey = false; break;
-		case 'a':
-		case 'A': aKey = false; break;
-		case 'd':
-		case 'D': dKey = false; break;
-		case ' ': spaceKey = false; break;
+	case 'w':
+	case 'W': wKey = false; break;
+	case 's':
+	case 'S': sKey = false; break;
+	case 'a':
+	case 'A': aKey = false; break;
+	case 'd':
+	case 'D': dKey = false; break;
+	case ' ': spaceKey = false; break;
 	}
 
 	// glutPostRedisplay(); // to refresh the window it calls display() function
@@ -346,29 +353,27 @@ void onSpecialKeydown(int key, int x, int y)
 {
 	switch (key) 
 	{
-		case GLUT_KEY_F1: currentTex = (currentTex + 1) % 3; break;
-		case GLUT_KEY_F2: {
-			textureMode = !textureMode;
-			if (textureMode) Texture::modulate();
-			else Texture::replace();
-		} break;
-		case GLUT_KEY_F3: {
-			textureEnable = !textureEnable;
-			if (textureEnable) Texture::on();
-			else Texture::off();
-		} break;
-		case GLUT_KEY_F4: {
-			currentMaterial = (currentMaterial + 1) % 10;
-			printf("%s\n", matText[currentMaterial]);
-		} break;
-		case GLUT_KEY_F5: {
+		case GLUT_KEY_F1:
+			renderCfg.currentTex = (renderCfg.currentTex + 1) % TEXTURE_COUNT;
+			break;
+		case GLUT_KEY_F2:
+			renderCfg.textureMode = !renderCfg.textureMode;
+			break;
+		case GLUT_KEY_F3:
+			renderCfg.textureEnable = !renderCfg.textureEnable;
+			break;
+		case GLUT_KEY_F4:
+			renderCfg.currentMaterial = (renderCfg.currentMaterial + 1) % MATERIAL_COUNT;
+			std::printf("%s\n", MATERIALS[renderCfg.currentMaterial].name);
+			break;
+		case GLUT_KEY_F5:
 			whitePLS.toggle();
-		} break;
-		case GLUT_KEY_F6: {
+			break;
+		case GLUT_KEY_F6:
 			whiteDLS.toggle();
-		} break;
+			break;
 	}
-	
+
 	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
@@ -388,7 +393,7 @@ void onClick(int button, int status, int x, int y)
 		}
 	}
 #endif
-	
+
 	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
@@ -433,25 +438,20 @@ void onTimer(int v) {
 		glutWarpPointer(halfWidth, halfHeight);
 	}
 
-	if (aKey) {cam.Left();}
-	if (dKey) {cam.Right();}
+	if (aKey) { cam.Left(); }
+	if (dKey) { cam.Right(); }
 #endif
-	if (wKey) {cam.Forward();}
-	if (sKey) {cam.Backward();}
+	if (wKey) { cam.Forward(); }
+	if (sKey) { cam.Backward(); }
 
 	glutPostRedisplay(); // to refresh the window it calls display() function
 }
 #endif
 
-void Init() 
+void Init()
 {
 	// Load Textures
-	tex[0].Load("./assets/images/texture2.png");
-	tex[1].Load("./assets/images/texture1.jpg");
-	tex[2].Load("./assets/images/texture3.png");
-	box.Load("./assets/models/box", "box.obj");
-	tree.Load("./assets/models/tree/tree1", "tree1.obj");
-	car.Load("./assets/models/car", "car-formula.obj");
+	loadSceneAssets();
 
 	Texture::on(); // glEnable(GL_TEXTURE_2D) ;
 
@@ -483,7 +483,7 @@ void main(int argc, char* argv[])
 
 	glutDisplayFunc(display);
 	glutReshapeFunc(onResize);
-	
+
 	// keyboard registration
 	glutKeyboardFunc(onKeydown);
 	glutSpecialFunc(onSpecialKeydown);
