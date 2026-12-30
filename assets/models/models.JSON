@@ -1,0 +1,32 @@
+{
+  "models": [
+    { "dir": "./assets/models/house", "file": "house-mid.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/house", "file": "house.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/car", "file": "car-formula.obj", "scale3D": 0.7, "scale2D": 50, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/car", "file": "car-lamba-sport.obj", "scale3D": 0.7, "scale2D": 50, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/car", "file": "car-hatchback.obj", "scale3D": 0.7, "scale2D": 50, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/car", "file": "car-van.obj", "scale3D": 0.7, "scale2D": 50, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/car", "file": "car-station.obj", "scale3D": 0.7, "scale2D": 50, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/tree", "file": "tree.obj", "scale3D": 0.4, "scale2D": 25, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/tree1", "file": "tree1.obj", "scale3D": 0.005, "scale2D": 0.25, "translateY3D": 1, "translateY2D": 30 },
+    { "dir": "./assets/models/tree2", "file": "tree2.obj", "scale3D": 0.005, "scale2D": 0.25, "translateY3D": 1, "translateY2D": 30 },
+    { "dir": "./assets/models/tree5", "file": "tree5.obj", "scale3D": 0.005, "scale2D": 0.25, "translateY3D": 1, "translateY2D": 30 },
+    { "dir": "./assets/models/tree3", "file": "tree3.obj", "scale3D": 0.005, "scale2D": 0.25, "translateY3D": 1, "translateY2D": 40 },
+    { "dir": "./assets/models/tree4", "file": "tree4.obj", "scale3D": 0.005, "scale2D": 0.25, "translateY3D": 1, "translateY2D": 40 },
+    { "dir": "./assets/models/racetrack", "file": "building-pitlane.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "building-tribune.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "terrain-grass.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-checkpoint.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-corner-large.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-corner-small.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-left-right-large.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-pit-entrylane-small.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-pit-entry-large.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-pit-exitlane-small.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-pit-exit-large.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-right-left-large.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-start-finish.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-straight-small.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 },
+    { "dir": "./assets/models/racetrack", "file": "track-tire.obj", "scale3D": 0.3, "scale2D": 10, "translateY3D": 0, "translateY2D": 0 }
+  ]
+}
