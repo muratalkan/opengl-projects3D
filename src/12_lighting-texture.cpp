@@ -61,7 +61,7 @@ static float object_angle = 0;
 // Application Global Variables
 Camera cam(0, 0, 5, 0, 0, 0.03); // at the origin, looking at -z, speed: 0.1
 
-LightSource makeWhiteLight(int lightNo, float amb[3], bool status) {
+LightSource applyLight(int lightNo, float amb[3], bool status) {
 	return {
 		lightNo,
 		{ amb[0], amb[1], amb[2], 1.0f },
@@ -73,8 +73,8 @@ LightSource makeWhiteLight(int lightNo, float amb[3], bool status) {
 float dlsAmb[3] = { 0.05f, 0.05f, 0.05f };
 float plsAmb[3] = { 0.10f, 0.10f, 0.10f };
 
-LightSource whiteDLS = makeWhiteLight(GL_LIGHT0, dlsAmb, true);
-LightSource whitePLS = makeWhiteLight(GL_LIGHT1, plsAmb, false);
+LightSource whiteDLS = applyLight(GL_LIGHT0, dlsAmb, true);
+LightSource whitePLS = applyLight(GL_LIGHT1, plsAmb, false);
 
 struct ModelEntity {
 	const char* dir;
@@ -142,16 +142,31 @@ static constexpr CubeFace cubeFaces[6] = {
 	{ 0, -1,  0,{ { 0.25f, 0.3333f, -1, -1,  1 },{ 0.50f, 0.3333f,  1, -1,  1 },{ 0.50f, 0.0000f,  1, -1, -1 },{ 0.25f, 0.0000f, -1, -1, -1 } } },
 };
 
+enum class TextureEnvMode {
+	Replace,
+	Modulate
+};
+
 struct RenderConfig {
 	int currentTex = 0;
 	int currentMaterial = 0;
 	bool textureEnable = true;
-	bool textureMode = false; // true: modulate | false: replace
+	TextureEnvMode textureMode = TextureEnvMode::Replace;
 	float dirLight[3] = { 0.0f, 0.0f, 1.0f };
 	float pointLightPos[3] = { 0.0f, 0.0f, -1.0f };
 	float pointLightSize = 0.05f;
 };
-RenderConfig renderCfg;
+inline RenderConfig renderCfg;
+
+GLenum toGlTextureEnvMode(TextureEnvMode mode) {
+	switch (mode) {
+	case TextureEnvMode::Modulate:
+		return GL_MODULATE;
+	case TextureEnvMode::Replace:
+	default:
+		return GL_REPLACE;
+	}
+}
 
 void circle(int x, int y, int r)
 {
@@ -246,9 +261,9 @@ static void drawScene() {
 	MATERIALS[renderCfg.currentMaterial].material.use();
 
 	glPushMatrix();
-		glTranslatef(3.0f, 0.0f, -3.0f);
-		glRotatef(object_angle / 3.0f, 0.0f, 1.0f, 0.0f);
-		drawCube();
+	glTranslatef(3.0f, 0.0f, -3.0f);
+	glRotatef(object_angle / 3.0f, 0.0f, 1.0f, 0.0f);
+	drawCube();
 	glPopMatrix();
 
 	for (auto& item : MODEL_ENTITIES) {
@@ -282,16 +297,16 @@ void applyLighting(const RenderConfig& cfg)
 
 void applyTextures(const RenderConfig& cfg)
 {
-	if (cfg.textureEnable) {
-		Texture::on();
-		cfg.textureMode ? Texture::modulate() : Texture::replace();
-	}
-	else {
+	if (!cfg.textureEnable) {
 		Texture::off();
+		return;
 	}
+
+	Texture::on();
+	glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, toGlTextureEnvMode(cfg.textureMode));
 }
 
-static void display()
+static void displayScene()
 {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -351,27 +366,30 @@ void onKeyup(unsigned char key, int x, int y)
 
 void onSpecialKeydown(int key, int x, int y)
 {
-	switch (key) 
+	switch (key)
 	{
-		case GLUT_KEY_F1:
-			renderCfg.currentTex = (renderCfg.currentTex + 1) % TEXTURE_COUNT;
-			break;
-		case GLUT_KEY_F2:
-			renderCfg.textureMode = !renderCfg.textureMode;
-			break;
-		case GLUT_KEY_F3:
-			renderCfg.textureEnable = !renderCfg.textureEnable;
-			break;
-		case GLUT_KEY_F4:
-			renderCfg.currentMaterial = (renderCfg.currentMaterial + 1) % MATERIAL_COUNT;
-			std::printf("%s\n", MATERIALS[renderCfg.currentMaterial].name);
-			break;
-		case GLUT_KEY_F5:
-			whitePLS.toggle();
-			break;
-		case GLUT_KEY_F6:
-			whiteDLS.toggle();
-			break;
+	case GLUT_KEY_F1:
+		renderCfg.currentTex = (renderCfg.currentTex + 1) % TEXTURE_COUNT;
+		break;
+	case GLUT_KEY_F2:
+		renderCfg.textureMode =
+			(renderCfg.textureMode == TextureEnvMode::Replace)
+			? TextureEnvMode::Modulate
+			: TextureEnvMode::Replace;
+		break;
+	case GLUT_KEY_F3:
+		renderCfg.textureEnable = !renderCfg.textureEnable;
+		break;
+	case GLUT_KEY_F4:
+		renderCfg.currentMaterial = (renderCfg.currentMaterial + 1) % MATERIAL_COUNT;
+		std::printf("%s\n", MATERIALS[renderCfg.currentMaterial].name);
+		break;
+	case GLUT_KEY_F5:
+		whitePLS.toggle();
+		break;
+	case GLUT_KEY_F6:
+		whiteDLS.toggle();
+		break;
 	}
 
 	// glutPostRedisplay(); // to refresh the window it calls display() function
@@ -414,7 +432,7 @@ void onResize(int w, int h)
 
 	glClearColor(0, 0, 0, 0);
 
-	display(); // refresh window.
+	displayScene(); // refresh window.
 }
 
 void onMove(int x, int y) {
@@ -472,7 +490,7 @@ void Init()
 #endif 
 }
 
-void main(int argc, char* argv[])
+int main(int argc, char* argv[])
 {
 	glutInit(&argc, argv);
 	glutInitDisplayMode(GLUT_RGB | GLUT_DOUBLE | GLUT_DEPTH | GLUT_MULTISAMPLE);
@@ -481,7 +499,7 @@ void main(int argc, char* argv[])
 
 	Init();
 
-	glutDisplayFunc(display);
+	glutDisplayFunc(displayScene);
 	glutReshapeFunc(onResize);
 
 	// keyboard registration
@@ -501,4 +519,6 @@ void main(int argc, char* argv[])
 #endif
 
 	glutMainLoop();
+
+	return 0;
 }

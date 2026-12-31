@@ -67,21 +67,28 @@ int current = 0;
 
 Texture floor_texture;
 
-LightSource whiteLS1 = {
-	GL_LIGHT0,
-	{ 0.1f, 0.1f, 0.1f, 1 },
-	{ 0.8f, 0.8f, 0.8f, 1 },
-	{ 0.1f, 0.1f, 0.1f, 1 },
-	true
-};
+LightSource createLightSource(
+	int lightNo,
+	const float(&ambient)[3],
+	const float(&diffuse)[3],
+	const float(&specular)[3],
+	bool status
+) {
+	return {
+		lightNo,
+		{ ambient[0], ambient[1], ambient[2], 1.0f },
+		{ diffuse[0], diffuse[1], diffuse[2], 1.0f },
+		{ specular[0], specular[1], specular[2], 1.0f },
+		status
+	};
+}
 
-LightSource whiteLS2 = {
-	GL_LIGHT1,
-	{ 0.1f, 0.1f, 0.1f, 1 },
-	{ 0.8f, 0.8f, 0.8f, 1 },
-	{ 0.1f, 0.1f, 0.1f, 1 },
-	true
-};
+constexpr float lsAmbient[3] = { 0.1f, 0.1f, 0.1f };
+constexpr float lsDiffuse[3] = { 0.8f, 0.8f, 0.8f };
+constexpr float lsSpecular[3] = { 0.1f, 0.1f, 0.1f };
+
+LightSource whiteLS1 = createLightSource(GL_LIGHT0, lsAmbient, lsDiffuse, lsSpecular, true);
+LightSource whiteLS2 = createLightSource(GL_LIGHT1, lsAmbient, lsDiffuse, lsSpecular, true);
 
 struct ModelWrapper {
 	float scale3D = 1.0f;
@@ -158,8 +165,7 @@ public:
 		glPopMatrix();
 	}
 };
-
-std::vector<Object3D> objectList;
+std::vector<Object3D> modelObjectList;
 
 struct SpawnModel {
 	float x = 0.0f;
@@ -229,6 +235,30 @@ static std::string getTextures(
 
 	currentFile = fullPathStr;
 	return fullPathStr;
+}
+
+enum class TextureEnvMode {
+	Replace,
+	Modulate
+};
+
+struct RenderConfig {
+	TextureEnvMode textureMode = TextureEnvMode::Modulate;
+	bool textureEnable = true;
+	float dirLight[3] = { 0.0f, 0.0f, 1.0f };
+	float dirLight2[3] = { 0.0f, 0.0f, -1.0f };
+	float pointLightSize = 0.05f;
+};
+inline RenderConfig renderCfg{};
+
+GLenum toGlTextureEnvMode(TextureEnvMode mode) {
+	switch (mode) {
+	case TextureEnvMode::Modulate:
+		return GL_MODULATE;
+	case TextureEnvMode::Replace:
+	default:
+		return GL_REPLACE;
+	}
 }
 
 void circle(int x, int y, int r)
@@ -511,48 +541,87 @@ static void loadTextures()
 	finishLoading(loadSucceeded, texturesLoaded, "Texture");
 }
 
-// To display onto window using OpenGL commands
-static void display()
+static void applyLighting(const RenderConfig& cfg)
 {
-	glClearColor(0.7f, 0.7f, 0.7f, 1.0f);
-	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	glEnable(GL_LIGHTING);
 
+	// Add two directional light sources
+	whiteLS1.addDirectionalLS(cfg.dirLight[0], cfg.dirLight[1], cfg.dirLight[2]);
+	whiteLS2.addDirectionalLS(cfg.dirLight2[0], cfg.dirLight2[1], cfg.dirLight2[2]);
+}
+
+static void applyTextures(const RenderConfig& cfg) 
+{
+	if (!cfg.textureEnable) {
+		Texture::off();
+		return;
+	}
+
+	Texture::on();
+	glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, toGlTextureEnvMode(cfg.textureMode));
+}
+
+static void renderModels() 
+{
+	if (modelObjectList.empty()) { return; }
+
+	for (auto& elem : modelObjectList) {
+		elem.draw(models);
+	}
+}
+
+static void setupCamera() 
+{
 	glMatrixMode(GL_PROJECTION);
 	glLoadIdentity();
-	gluPerspective(FOVY, winWidth * 1.0f / winHeight, NEAR_PLANE, FAR_PLANE);
+	const float aspect = static_cast<float>(winWidth) / static_cast<float>(winHeight);
+	gluPerspective(FOVY, aspect, NEAR_PLANE, FAR_PLANE);
+
 	glMatrixMode(GL_MODELVIEW);
 	glLoadIdentity();
 	cam.LookAt();
 
-	glEnable(GL_LIGHTING);
-	// Add two directional light sources
-	whiteLS1.addDirectionalLS(0.0f, 0.0f, -1.0f);
-	whiteLS2.addDirectionalLS(0.0f, 0.0f, 1.0f);
+}
 
-	drawFloor();
-
-	Texture::on();
-	for (auto& elem : objectList) {
-		elem.draw(models);
+static void previewModel() 
+{
+	if (!mouseDown || rightClick || models.empty()) {
+		return;
 	}
 
-	// Preview the current object on the floor
-	if (mouseDown && !rightClick && !models.empty()) {
-		SpawnModel t = getPlacementTransform(cam, 5.0f, model_angle);
-		glPushMatrix();
-		glTranslatef(t.x, t.y, t.z);
-		glRotatef(t.yaw, 0.0f, 1.0f, 0.0f);
-		Object3D preview(0.0f, 0.0f, 0.0f, 0.0f, static_cast<size_t>(current));
-		preview.draw(models);
-		glPopMatrix();
-	}
+	const SpawnModel t = getPlacementTransform(cam, 5.0f, model_angle);
+	Object3D preview(0.0f, 0.0f, 0.0f, 0.0f, static_cast<size_t>(current));
 
-	// Draw 2D HUD
+	glPushMatrix();
+	glTranslatef(t.x, t.y, t.z);
+	glRotatef(t.yaw, 0.0f, 1.0f, 0.0f);
+	preview.draw(models);
+	glPopMatrix();
+}
+
+static void displayHud() 
+{
 	draw2DHud();
 	drawCrosshair();
+}
+
+static void displayScene() 
+{
+	glClearColor(0.7f, 0.7f, 0.7f, 1.0f);
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+	setupCamera();
+	applyLighting(renderCfg);
+	applyTextures(renderCfg);
+
+	renderModels();
+	drawFloor();
+	previewModel();
+	displayHud();
 
 	glutSwapBuffers();
 }
+
 
 void onKeydown(unsigned char key, int x, int y)
 {
@@ -574,7 +643,6 @@ void onKeydown(unsigned char key, int x, int y)
 	case 'r': case 'R': model_angle = fmodf(model_angle + 90.0f, 360.0f); break;
 	}
 
-	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
 void onKeyup(unsigned char key, int x, int y)
@@ -590,7 +658,6 @@ void onKeyup(unsigned char key, int x, int y)
 	case 'd': case 'D': dKey = false; break;
 	}
 
-	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
 void onClick(int button, int status, int x, int y)
@@ -618,12 +685,11 @@ void onClick(int button, int status, int x, int y)
 	if (button == GLUT_LEFT_BUTTON && status == GLUT_DOWN) {
 		if (!models.empty()) {
 			SpawnModel t = getPlacementTransform(cam, 5.0f, model_angle);
-			objectList.push_back(Object3D(t.x, t.y, t.z, t.yaw, static_cast<size_t>(current)));
+			modelObjectList.push_back(Object3D(t.x, t.y, t.z, t.yaw, static_cast<size_t>(current)));
 		}
 		mouseDown = false;
 	}
 #endif
-	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
 void onResize(int w, int h)
@@ -642,7 +708,7 @@ void onResize(int w, int h)
 	glLoadIdentity();
 
 	glClearColor(0, 0, 0, 0);
-	display(); // refresh window.
+	displayScene(); // refresh window.
 }
 
 void onMovedownKey(int x, int y)
@@ -650,7 +716,6 @@ void onMovedownKey(int x, int y)
 #if MOUSE == 1
 	mouseDown = true;
 #endif	
-	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
 void onMove(int x, int y)
@@ -661,7 +726,6 @@ void onMove(int x, int y)
 	mouseY = y;
 #endif
 
-	// glutPostRedisplay(); // to refresh the window it calls display() function
 }
 
 #if TIMER_ON == 1
@@ -697,8 +761,10 @@ static void Init()
 
 	glEnable(GL_DEPTH_TEST);
 	glEnable(GL_LIGHTING);
+
 	whiteLS1.init();
 	whiteLS2.init();
+
 	glEnable(GL_NORMALIZE);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -720,7 +786,7 @@ int main(int argc, char* argv[])
 	glutInitWindowSize(WINDOW_WIDTH, WINDOW_HEIGHT);
 	glutCreateWindow("13_editor3D");
 
-	glutDisplayFunc(display);
+	glutDisplayFunc(displayScene);
 	glutReshapeFunc(onResize);
 
 	Init();
