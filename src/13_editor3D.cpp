@@ -65,7 +65,12 @@ static float icon_angle = 0;
 Camera cam(0, 1.5, 0, 0, 0, 0.1); // at the origin, looking at -z, speed: 0.1
 int current = 0;
 
-Texture floor_texture;
+Texture groundTexture;
+const std::string groundTexture_fileLocation = "./assets/textures";
+const std::string groundTexture_fileName = "grid_texture.png";
+
+const std::string models_fileLocation = "./assets/models/";
+const std::string models_fileName = "models.cfg";
 
 LightSource createLightSource(
 	int lightNo,
@@ -187,19 +192,16 @@ SpawnModel getPlacementTransform(const Camera& baseCam, float distance, float an
 	};
 }
 
-std::ifstream& getModelsFile(
-	const std::string& fileLocation = "./assets/models/",
-	const std::string& fileName = "models.cfg")
+std::ifstream& getModelsFile()
 {
-
 	static std::ifstream modelsFile;
 	static std::string currentFileName;
 
-	if (!modelsFile.is_open() || currentFileName != fileName) {
+	if (!modelsFile.is_open() || currentFileName != models_fileName) {
 		modelsFile.close();
 		modelsFile.clear();
-		modelsFile.open(fileLocation + fileName);
-		currentFileName = fileName;
+		modelsFile.open(models_fileLocation + models_fileName);
+		currentFileName = models_fileName;
 	}
 	else {
 		modelsFile.clear();
@@ -207,16 +209,16 @@ std::ifstream& getModelsFile(
 	}
 
 	if (!modelsFile.is_open()) {
-		std::cerr << "ERROR: " << fileName << " file is not found!" << '\n';
+		std::cerr << "ERROR: " << models_fileName << " file is not found!" << '\n';
 		exit(1);
 	}
 
 	return modelsFile;
 }
 
-static std::string getTextures(
-	const std::string& fileLocation = "./assets/textures",
-	const std::string& fileName = "grid_texture.png",
+static std::string getTexture(
+	const std::string& fileLocation,
+	const std::string fileName,
 	bool forceReload = false)
 {
 	static std::string currentFile;
@@ -323,12 +325,12 @@ void text3D(const char* string, ...)
 	}
 }
 
-static void drawFloor()
+static void drawGround()
 {
 	glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
 	glDisable(GL_LIGHTING);
 
-	floor_texture.use();
+	groundTexture.use();
 	Texture::modulate();
 
 	glColor3f(0.5f, 0.5f, 0.5f);
@@ -521,17 +523,17 @@ static void loadModels()
 	finishLoading(loadSucceeded, modelsLoaded, "Model");
 }
 
-static void loadTextures()
+static void loadTexture(Texture& tempTexture, const std::string fileLocation, const std::string fileName, bool forceReload)
 {
 	bool loadSucceeded = false;
-	showLoadingScreen("Loading textures");
+	showLoadingScreen("Loading texture");
 
-	const std::string fullPath = getTextures();
+	const std::string fullPath = getTexture(fileLocation, fileName, forceReload);
 
 	if (fullPath.empty()) {
 		std::cerr << "Error: texture path is empty.\n";
 	}
-	else if (!floor_texture.Load(fullPath.c_str())) {
+	else if (!tempTexture.Load(fullPath.c_str())) {
 		std::cerr << "Error: failed to load texture: " << fullPath << '\n';
 	}
 	else {
@@ -550,7 +552,7 @@ static void applyLighting(const RenderConfig& cfg)
 	whiteLS2.addDirectionalLS(cfg.dirLight2[0], cfg.dirLight2[1], cfg.dirLight2[2]);
 }
 
-static void applyTextures(const RenderConfig& cfg) 
+static void applyTextures(const RenderConfig& cfg)
 {
 	if (!cfg.textureEnable) {
 		Texture::off();
@@ -561,7 +563,7 @@ static void applyTextures(const RenderConfig& cfg)
 	glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, toGlTextureEnvMode(cfg.textureMode));
 }
 
-static void renderModels() 
+static void renderModels()
 {
 	if (modelObjectList.empty()) { return; }
 
@@ -570,7 +572,7 @@ static void renderModels()
 	}
 }
 
-static void setupCamera() 
+static void setupCamera()
 {
 	glMatrixMode(GL_PROJECTION);
 	glLoadIdentity();
@@ -583,7 +585,7 @@ static void setupCamera()
 
 }
 
-static void previewModel() 
+static void previewModel()
 {
 	if (!mouseDown || rightClick || models.empty()) {
 		return;
@@ -599,13 +601,13 @@ static void previewModel()
 	glPopMatrix();
 }
 
-static void displayHud() 
+static void displayHud()
 {
 	draw2DHud();
 	drawCrosshair();
 }
 
-static void displayScene() 
+static void displayScene()
 {
 	glClearColor(0.7f, 0.7f, 0.7f, 1.0f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -615,7 +617,7 @@ static void displayScene()
 	applyTextures(renderCfg);
 
 	renderModels();
-	drawFloor();
+	drawGround();
 	previewModel();
 	displayHud();
 
@@ -773,7 +775,7 @@ static void Init()
 	showLoadingScreen(loadingStatus.c_str());
 	glutMainLoopEvent();
 	loadModels();
-	loadTextures();
+	loadTexture(groundTexture, groundTexture_fileLocation, groundTexture_fileName, false);
 
 	glutSetCursor(GLUT_CURSOR_NONE);
 	glutWarpPointer(halfWidth, halfHeight);
