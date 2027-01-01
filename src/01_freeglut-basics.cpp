@@ -61,7 +61,7 @@ int main(int argc, char** argv) {
 	glutMouseFunc(onClick);
 	glutMotionFunc(onMoveDown);
 	glutPassiveMotionFunc(onMove);
-	glutMouseWheelFunc(onWheel);a
+	glutMouseWheelFunc(onWheel);
 
 	/* Keyboard related Events */
 	glutSpecialFunc(onSpecialKeyDown);
